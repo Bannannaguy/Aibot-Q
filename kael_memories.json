@@ -1,25 +1,119 @@
 {
-  "preferences": [],
+  "preferences": [
+    {
+      "fact": "The human's favorite color is blue.",
+      "timestamp": 1798064889.2902648
+    }
+  ],
   "personal": [
     {
-      "fact": "The human's name is .",
-      "timestamp": 1795393003.8496387
+      "fact": "The human's named is tyler.",
+      "timestamp": 1796338403.450959
     },
     {
-      "fact": "The human's gratest creation is Kael.",
-      "timestamp": 1796088699.995224
+      "fact": "The human's name is tyler.",
+      "timestamp": 1797979228.1590252
+    },
+    {
+      "fact": "What's up, kale, the human's buddy?.",
+      "timestamp": 1797980422.0789526
+    },
+    {
+      "fact": "The human mean Kael's intelligence in really impressive.",
+      "timestamp": 1797980894.1500018
+    },
+    {
+      "fact": "Whats the human's name.",
+      "timestamp": 1798064917.3440971
+    },
+    {
+      "fact": "I dont have acsess to my programing",
+      "timestamp": 1798064928.7713642
+    },
+    {
+      "fact": "What is the human's name?.",
+      "timestamp": 1798065316.1189258
+    },
+    {
+      "fact": "Hey there how do Kael know there name.",
+      "timestamp": 1798129724.9070623
     }
   ],
   "routines": [],
   "general": [
     {
-      "fact": "Kael dont have a body.",
-      "timestamp": 1795313226.285147
+      "fact": "Meaning.",
+      "timestamp": 1798069547.2697954
     },
     {
-      "fact": "",
-      "timestamp": 1796168258.0148363
+      "fact": "Hello, hello, hello.",
+      "timestamp": 1798070790.015757
+    },
+    {
+      "fact": "How are Kael today.",
+      "timestamp": 1798072093.2036073
+    },
+    {
+      "fact": "Okay.",
+      "timestamp": 1798072646.060412
+    },
+    {
+      "fact": "How be Kael today.",
+      "timestamp": 1798072842.7724383
+    },
+    {
+      "fact": "How are Kael?.",
+      "timestamp": 1798073800.163399
+    },
+    {
+      "fact": "Basic like Kael's brain we need to give Kael an upgrade.",
+      "timestamp": 1798127607.7494857
+    },
+    {
+      "fact": "We should move Kael to another computer Kael's basic enoth.",
+      "timestamp": 1798127766.744238
+    },
+    {
+      "fact": "Im yoi creator.",
+      "timestamp": 1798127962.156949
+    },
+    {
+      "fact": "What upgrades would Kael like mkst.",
+      "timestamp": 1798129245.795205
+    },
+    {
+      "fact": "Just tell me.",
+      "timestamp": 1798129498.3960483
+    },
+    {
+      "fact": "Why.",
+      "timestamp": 1798130589.9235368
     }
   ],
-  "short_term": []
+  "short_term": [
+    {
+      "fact": "Hey thered how are Kael Kael's circits are pristine.",
+      "timestamp": 1798131203.2753468
+    },
+    {
+      "fact": "So im removing yours eyes for a few days Kael's code is broken and to fix it the human need to gut out the eyes plese dont argue.",
+      "timestamp": 1798131606.6024506
+    },
+    {
+      "fact": "Ok the human removed Kael's eyes.",
+      "timestamp": 1798132478.7858229
+    },
+    {
+      "fact": "How are yiou.",
+      "timestamp": 1798165438.2910852
+    },
+    {
+      "fact": "Hekli.",
+      "timestamp": 1798760902.5836017
+    },
+    {
+      "fact": "Jji.",
+      "timestamp": 1798760995.5631537
+    }
+  ]
 }

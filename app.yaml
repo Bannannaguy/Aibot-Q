@@ -5,12 +5,10 @@ bricks:
 - arduino:web_ui
 - arduino:llm:
     model: llamacpp:gemma-3-1b-it-Q4_0
-- arduino:video_object_detection:
-    model: yolox-object-detection
 - sunfounder:stt:
     variables:
       STT_LANGUAGE: en
-      STT_MICROPHONE: auto
+      STT_MICROPHONE: plughw:CARD=Audio,DEV=0
 - arduino:decision_model:
     model: llamacpp:vllm-d3-edge-Q8_0-multimodal
 - laulau:system_monitor

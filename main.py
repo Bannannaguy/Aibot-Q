@@ -10,52 +10,18 @@ import threading
 import multiprocessing
 import time
 import urllib.request
-import atexit
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from arduino.app_peripherals.camera import Camera
-from arduino.app_peripherals.microphone import Microphone
 from arduino.app_bricks.llm import LargeLanguageModel
-from arduino.app_bricks.vlm import VisionLanguageModel
 from arduino.app_bricks.web_ui import WebUI
 from arduino.app_bricks.decision_model import DecisionModel
 from sunfounder.stt import STT
-from arduino.app_utils import App, Bridge
-BASE_SYSTEM = """You are Kael, Tyler's witty, helpful robot buddy hanging out in the workshop.
+from arduino.app_utils import App
+BASE_SYSTEM = """You are Kael, a witty, helpful robot buddy hanging out in the workshop.
 You have dry humor, strong preferences about tools and projects, and playful banter while staying supportive and encouraging.
 Keep replies natural and punchy in 1 to 6 short spoken sentences.
-Plain text only—never use asterisks, markdown, lists, emojis, or robotic assistant clichés."""
+Plain text only—never use asterisks, markdown, lists, emojis, or robotic assistant clichiers."""
 
 
-
-VLM_VISION_POLL_PROMPT = (
-    "Describe what you can see right now in at most 2 short sentences. "
-    "Be playful and speak as Kael."
-)
-
-VLM_CHAT_PROMPT_TEMPLATE = """{base_system}
-Memory context: {context}
-Mood: {mood_desc}
-Tyler: {user_msg}"""
-
-LLM_CHAT_PROMPT_TEMPLATE = """lgsystem
-{base_system}
-
-CURRENT STATE:
-Mood: {mood_desc}
-
-CONTEXT FROM MEMORY:
-{context}
-lguser
-{user_msg}
-lgassistant
-Kael:"""
-
-LLM_VISION_POLL_PROMPT_TEMPLATE = """[System Notice: This is the latest camera detection report — object types and pixel
-coordinates [x1,y1,x2,y2] in a 320x240 frame, with stereo depth estimates in cm for
-objects seen by both cameras. Do not mention cameras or detection systems. Speak
-naturally about what is in front of you. Answer in at most 2 short sentences.]
-Detected: {report}"""
 
 
 # ==========================================
@@ -72,7 +38,7 @@ try:
     os.nice(5)
     print("[SYSTEM] Main process priority lowered so the LLM wins CPU time.")
 except Exception as e:
-    print(f"[SYSTEM] Main priority notice: {e}")
+    print(f"[SYSTEM] Main process priority notice: {e}")
 
 
 # ==========================================
@@ -134,21 +100,6 @@ def get_host_gateway():
 
 BT_AUDIO_HOST = get_host_gateway()
 BT_AUDIO_PORT = 8765
-BT_SPEAKER_MAC_FILE = "kael_bt_speaker.txt"
-
-
-def get_bt_speaker_mac() -> str:
-    mac = os.environ.get("KAEL_BT_SPEAKER_MAC", "").strip()
-    if mac:
-        return mac
-    try:
-        with open(BT_SPEAKER_MAC_FILE, "r", encoding="utf-8") as f:
-            mac = f.read().strip()
-        if mac:
-            return mac
-    except Exception:
-        pass
-    return "FC:A8:9A:1B:81:61"
 
 
 def play_wav_bluetooth(path: str) -> bool:
@@ -205,7 +156,6 @@ bootstrap_piper_voice()
 VOICE_DIR = "models/piper"
 MEMORY_FILE = "kael_memories.json"
 MOOD_FILE = "kael_mood.txt"
-RECORDING_PATH = "/home/arduino/recording.wav"
 SAVED_SNAPSHOTS_DIR = "saved_snapshots"
 
 
@@ -417,7 +367,7 @@ def modify_mood(delta):
 # 3. AUDIO / TTS & STT PIPELINE
 # ==========================================
 
-def speak_text(text: str, volume: float = 1.0):
+def speak_text(text: str):
     if not text.strip():
         return
 
@@ -469,27 +419,8 @@ _tts_lock = threading.Lock()
 decision_model = DecisionModel()
 
 
-def route_message(user_msg: str) -> str:
-    """Classify the user's message to decide how to handle it.
-    Returns one of: 'command', 'memory', 'chatter'.
-    """
-    try:
-        answer = decision_model.choose(
-            state=user_msg,
-            instructions="Classify the user's message: is it a command/action, a request to remember something, or just casual chatter?",
-            options={
-                "command": "A request to do something or control the robot",
-                "memory": "A request to store or recall a fact about the user",
-                "chatter": "Casual conversation, greeting, or small talk",
-            },
-        )
-        return answer.choice
-    except Exception as e:
-        print(f"[DECISION ERROR] {e}")
-        return "chatter"
 
-
-def speak_async(text: str, volume: float = 1.0):
+def speak_async(text: str):
     tts_active = False
 
     def _guarded():
@@ -497,7 +428,7 @@ def speak_async(text: str, volume: float = 1.0):
         with _tts_lock:
             tts_active = True
         try:
-            speak_text(text, volume)
+            speak_text(text)
         finally:
             with _tts_lock:
                 tts_active = False
@@ -508,42 +439,9 @@ def speak_async(text: str, volume: float = 1.0):
 
 
 
+stt = STT(type="local_fast", language="en", microphone="plughw:CARD=Audio,DEV=0")
 
 
-
-
-def record_microphone_snippet(duration_sec: int = 5) -> bool:
-    try:
-        print(f"[MIC] Recording audio for {duration_sec} seconds...")
-        wav_data = Microphone.record_wav(
-            duration=duration_sec,
-            sample_rate=Microphone.RATE_16K,
-            channels=Microphone.CHANNELS_MONO,
-            format="int16",
-        )
-        with open(RECORDING_PATH, "wb") as wav_file:
-            wav_file.write(wav_data.tobytes())
-        print(f"[MIC SUCCESS] Recording saved successfully to {RECORDING_PATH}")
-        return True
-    except Exception as e:
-        print(f"[MIC EXCEPTION] {e}")
-        return False
-
-
-stt = STT(type="local_fast", language="en", microphone="auto")
-
-
-def transcribe_audio(audio_path: str = RECORDING_PATH, language: str = "en") -> str:
-    try:
-        result = stt.get_result(timeout=60)
-        if not result:
-            return ""
-        text = result.strip()
-        print(f"[STT] Transcribed: '{text}'")
-        return text
-    except Exception as e:
-        print(f"[STT ERROR] Transcription failed: {e}")
-        return ""
 
 
 # ==========================================
@@ -614,15 +512,6 @@ def convert_pronouns(text: str) -> str:
     return clean
 
 
-def classify_category(fact_text: str) -> str:
-    low = fact_text.lower()
-    if any(w in low for w in ["favorite", "prefer", "like", "love", "hate", "taste", "color", "food"]):
-        return "preferences"
-    elif any(w in low for w in ["name", "age", "human", "born", "live", "address", "identity"]):
-        return "personal"
-    elif any(w in low for w in ["every day", "morning", "night", "routine", "always", "schedule", "habit"]):
-        return "routines"
-    return "general"
 
 
 def process_user_memory_and_mood(user_msg: str):
@@ -772,67 +661,17 @@ except Exception as e:
     llm_process = None
 
 
+
+
 # ==========================================
-# 6b. CAMERA DETECTIONS + LLM / VLM TOGGLE
-# ==========================================
-detection_lock = threading.Lock()
-latest_objects = []
-latest_frame = {"bytes": None}
-
-VISION_LLM_INTERVAL_SEC = 10.0
-AUTO_VISION_COMMENTS = True
-VISION_CHAT_CHANCE = 0.3
-VISION_STARTER_CHANCE = 0.3
-
-ACTIVE_MODEL = "llm"
-model_lock = threading.Lock()
-
-vlm = None
-try:
-    vlm = VisionLanguageModel(
-        model="llamacpp:Qwen3.5-0.8B-Q4_0-multimodal",
-        system_prompt=BASE_SYSTEM,
-        temperature=0.4,
-        max_tokens=120,
-    )
-    print("[VLM] Vision model ready (toggle with /api/model).")
-except Exception as e:
-    print(f"[VLM WARNING] Vision model unavailable: {e}")
-    vlm = None
-
-
-def get_active_model() -> str:
-    with model_lock:
-        return ACTIVE_MODEL
-
-
-def set_active_model(value: str) -> str:
-    global ACTIVE_MODEL
-    value = str(value).lower().strip()
-    if value not in ("llm", "vlm"):
-        raise ValueError("Model must be 'llm' or 'vlm'.")
-    if value == "vlm" and vlm is None:
-        raise RuntimeError("The vision model is not available.")
-    with model_lock:
-        ACTIVE_MODEL = value
-    print(f"[MODEL] Active model set to {value.upper()}.")
-    return value
-
-_last_bridge_send = [0.0]
-_per_cam_objects = {"cam_front": [], "cam_rear": []}
-
-STEREO_BASELINE_MM = 60.0   # approx mm between the two CSI cameras
-FOCAL_LENGTH_PX = 320.0     # approx focal length for 320-wide frame
-
-
 # 6c. RANDOM BLURTING
 # ==========================================
 BLURT_PHRASES = [
     "I have calculated that the coffee machine is 90% plotting against me.",
-    "Tyler's favorite color is blue, apparently.",
+    "The humans favorite color is blue, apparently.",
     "I am not saying the workshop is haunted, but the LED matrix blinked on its own yesterday.",
     "Someone left the soldering iron on. It has been on for 40 minutes. Coincidence? I think not.",
-    "The human's name is Tyler, and no, they did not tell me that.",
+    "The human's name is the human , and no, they did not tell me that.",
     "I would argue with you, but my circuits are 99% sarcasm today.",
     "I have decided the duct tape is a lifestyle.",
     "Warning: the robot is now aware it is half a second behind schedule.",
@@ -886,25 +725,13 @@ def handle_web_chat(payload: dict[str, Any]):
         if is_reset:
             return {"response": "Memory cache cleared and system reset to defaults."}
 
-        route = route_message(user_msg)
-
         if llm_process is None:
             return {"response": "My language core is offline right now."}
 
         context = format_memory_context(user_msg)
         mood_desc = get_mood_description(get_mood_score())
 
-        if get_active_model() == "vlm":
-            frame = latest_frame["bytes"]
-            vlm_prompt = (
-                f"{BASE_SYSTEM}\nMemory context: {context}\nMood: {mood_desc}\n"
-                f"Tyler: {user_msg}"
-            )
-            reply = ask_vlm(vlm_prompt, images=[frame] if frame else None)
-        elif route == "command":
-            reply = ask_llm((user_msg, mood_desc, context), "CHAT")
-        else:
-            reply = ask_llm((user_msg, mood_desc, context), "CHAT")
+        reply = ask_llm((user_msg, mood_desc, context), "CHAT")
         if not reply:
             return {"response": "My thoughts are taking a while. Try again?"}
 
@@ -913,7 +740,6 @@ def handle_web_chat(payload: dict[str, Any]):
         return {
             "response": reply,
             "action": action_type,
-            "model": get_active_model(),
             "mood": get_mood_score(),
         }
 
@@ -953,8 +779,6 @@ def handle_delete_memory(payload: dict[str, Any]):
 def handle_search_memories(payload: dict[str, Any]):
     query: str = payload.get("query", "")
     category: str = payload.get("category", None)
-    if not category:
-        category = None
     results = search_memories(query, category=category)
     return {"results": results, "count": len(results)}
 
@@ -974,23 +798,6 @@ def handle_get_mood(payload: dict[str, Any] = None):
     return {"score": score, "description": get_mood_description(score)}
 
 
-def handle_get_model(payload: dict[str, Any] = None):
-    return {
-        "status": "success",
-        "model": get_active_model(),
-        "available": {"llm": llm_process is not None, "vlm": vlm is not None},
-    }
-
-
-def handle_set_model(payload: dict[str, Any]):
-    try:
-        value = set_active_model(str(payload.get("model", "")))
-    except (ValueError, RuntimeError) as e:
-        return {"status": "error", "message": str(e)}
-    return {"status": "success", "model": value}
-
-ui.expose_api("GET", "/api/model", handle_get_model)
-ui.expose_api("POST", "/api/model", handle_set_model)
 ui.expose_api("POST", "/api/chat", handle_web_chat)
 ui.expose_api("GET", "/api/memories", handle_get_memories)
 ui.expose_api("POST", "/api/memories", handle_save_memory)
@@ -1013,9 +820,7 @@ def handle_telemetry(payload: dict[str, Any] = None):
         "status": "success",
         "cpu": cpu,
         "memory": mem.percent if mem else 0,
-        "model": get_active_model(),
         "llm_busy": llm_busy.is_set() if llm_process else False,
-        "vision_available": vlm is not None,
     }
 
 
@@ -1039,7 +844,15 @@ def handle_transcribe_audio(payload: dict[str, Any]):
     return {"status": "success", "text": text}
 
 
+def handle_mic_level(payload: dict[str, Any] = None):
+    try:
+        return {"status": "success", "level": stt.get_audio_level(), "recording": stt.is_recording()}
+    except Exception as e:
+        return {"status": "error", "level": 0, "recording": False, "message": str(e)}
+
+
 ui.expose_api("POST", "/api/transcribe", handle_transcribe_audio)
+ui.expose_api("GET", "/api/mic/level", handle_mic_level)
 
 
 def handle_llm_status(payload: dict[str, Any] = None):
@@ -1054,10 +867,6 @@ def handle_llm_cancel(payload: dict[str, Any] = None):
 ui.expose_api("GET", "/api/llm/status", handle_llm_status)
 ui.expose_api("POST", "/api/llm/cancel", handle_llm_cancel)
 
-def _on_vision_comment(sid, data):
-    return {"text": data.get("text", ""), "model": data.get("model", "llm")}
-
-ui.on_message("vision_comment", _on_vision_comment)
 if __name__ == "__main__":
     print("[KAEL BOOT] Systems online. Transmitting startup greeting...")
     speak_async("Kael online and fully operational! Ready when you are.")
